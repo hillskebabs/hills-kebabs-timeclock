@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hills Kebabs — Staff Time Clock</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+:root {
+  --flame:#E8410A; --ember:#FF6B2B; --gold:#F5A623; --gold-dim:#B87B1A;
+  --dark:#130D05; --charcoal:#1E1409; --smoke:#2E2010; --ash:#6B5C47;
+  --mid:#4A3820; --cream:#FDF4E7; --green:#2A7A4B; --green-lt:#34A060;
+  --red:#C0392B; --blue:#2471A3; --purple:#7D3C98;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--dark);font-family:'DM Sans',sans-serif;min-height:100vh;color:var(--cream);
+  background-image:radial-gradient(ellipse at 15% 0%,rgba(232,65,10,.15) 0%,transparent 50%),
+    radial-gradient(ellipse at 85% 100%,rgba(245,166,35,.1) 0%,transparent 50%);}
+
+/* ── HEADER ── */
+header{background:var(--charcoal);border-bottom:3px solid var(--flame);padding:16px 24px;
+  display:flex;align-items:center;gap:14px;}
+.logo-icon{font-size:2rem;line-height:1;}
+.logo-text h1{font-family:'Bebas Neue',sans-serif;font-size:1.9rem;letter-spacing:3px;color:var(--gold);line-height:1;}
+.logo-text p{font-size:.7rem;color:var(--ash);letter-spacing:2px;text-transform:uppercase;margin-top:2px;}
+.live-clock{margin-left:auto;text-align:right;}
+.live-clock .time{font-family:'Bebas Neue',sans-serif;font-size:1.9rem;color:var(--gold);letter-spacing:2px;line-height:1;}
+.live-clock .date{font-size:.65rem;color:var(--ash);letter-spacing:1px;margin-top:2px;}
+
+/* ── SYNC STATUS ── */
+.sync-bar{display:flex;align-items:center;gap:8px;padding:7px 24px;font-size:.72rem;
+  background:var(--smoke);border-bottom:1px solid var(--mid);}
+.sync-dot{width:8px;height:8px;border-radius:50%;background:var(--ash);flex-shrink:0;transition:background .3s;}
+.sync-dot.connected{background:#6EE89A;box-shadow:0 0 6px #6EE89A88;}
+.sync-dot.syncing{background:var(--gold);animation:pulse 1s infinite;}
+.sync-dot.error{background:var(--red);}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:.4;}}
+#syncText{color:var(--ash);}
+
+/* ── SETUP SCREEN ── */
+#setupScreen{display:none;position:fixed;inset:0;background:rgba(19,13,5,.97);z-index:200;
+  display:flex;align-items:center;justify-content:center;padding:20px;}
+#setupScreen.hidden{display:none;}
+.setup-box{background:var(--charcoal);border:1px solid var(--flame);border-radius:14px;
+  padding:32px;max-width:520px;width:100%;}
+.setup-box h2{font-family:'Bebas Neue',sans-serif;font-size:1.6rem;color:var(--gold);
+  letter-spacing:3px;margin-bottom:8px;}
+.setup-box p{font-size:.82rem;color:var(--ash);line-height:1.7;margin-bottom:20px;}
+.setup-box p a{color:var(--ember);text-decoration:none;}
+.setup-box p a:hover{text-decoration:underline;}
+.setup-steps{background:var(--smoke);border-radius:8px;padding:16px;margin-bottom:20px;}
+.setup-steps ol{padding-left:18px;}
+.setup-steps li{font-size:.8rem;color:var(--cream);line-height:1.9;margin-bottom:2px;}
+.setup-steps li strong{color:var(--gold);}
+.setup-steps li code{background:var(--mid);padding:1px 6px;border-radius:3px;font-size:.75rem;color:var(--ember);}
+.input-group{margin-bottom:14px;}
+.input-group label{display:block;font-size:.65rem;letter-spacing:1.5px;text-transform:uppercase;
+  color:var(--ash);margin-bottom:6px;}
+.input-group input{width:100%;background:var(--smoke);border:1px solid var(--mid);
+  color:var(--cream);padding:10px 14px;border-radius:7px;font-family:'DM Sans',sans-serif;
+  font-size:.85rem;}
+.input-group input:focus{outline:1px solid var(--flame);border-color:var(--flame);}
+.input-group input::placeholder{color:var(--ash);}
+.btn-save-cfg{width:100%;padding:12px;background:var(--flame);color:#fff;border:none;
+  border-radius:8px;font-family:'Bebas Neue',sans-serif;font-size:1rem;letter-spacing:2px;
+  cursor:pointer;}
+.btn-save-cfg:hover{background:var(--ember);}
+.cfg-error{color:#FF6B6B;font-size:.75rem;margin-top:8px;display:none;}
+
+/* ── TABS ── */
+.tabs{display:flex;gap:0;background:var(--smoke);border-bottom:1px solid var(--mid);}
+.tab{padding:12px 24px;font-family:'Bebas Neue',sans-serif;font-size:.9rem;letter-spacing:2px;
+  color:var(--ash);cursor:pointer;border-bottom:3px solid transparent;transition:all .15s;}
+.tab:hover{color:var(--cream);}
+.tab.active{color:var(--gold);border-bottom-color:var(--flame);}
+
+/* ── INSTRUCTIONS ── */
+.instructions{background:var(--charcoal);border:1px solid var(--smoke);border-left:4px solid var(--gold);
+  margin:20px 20px 0;padding:14px 18px;border-radius:8px;}
+.instructions h2{font-family:'Bebas Neue',sans-serif;font-size:.9rem;color:var(--gold);letter-spacing:2px;margin-bottom:8px;}
+.steps{display:flex;gap:20px;flex-wrap:wrap;}
+.step{display:flex;align-items:flex-start;gap:8px;flex:1;min-width:160px;}
+.step-num{background:var(--flame);color:#fff;width:22px;height:22px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;font-size:.7rem;font-weight:700;flex-shrink:0;margin-top:1px;}
+.step p{font-size:.78rem;color:var(--cream);line-height:1.5;}
+.step p strong{color:var(--gold);}
+
+/* ── CLOCK PAGE ── */
+.page{display:none;padding:0 20px 40px;}
+.page.active{display:block;}
+
+.staff-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;margin-top:20px;}
+.staff-card{background:var(--charcoal);border:1px solid var(--smoke);border-radius:10px;overflow:hidden;transition:transform .2s,box-shadow .2s;}
+.staff-card:hover{transform:translateY(-2px);box-shadow:0 6px 24px rgba(0,0,0,.4);}
+.card-header{padding:14px 16px 12px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--smoke);}
+.avatar{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-family:'Bebas Neue',sans-serif;font-size:1rem;color:#fff;flex-shrink:0;}
+.staff-info h3{font-size:.95rem;font-weight:600;color:var(--cream);}
+.status-badge{font-size:.6rem;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;
+  padding:2px 7px;border-radius:20px;margin-top:3px;display:inline-block;}
+.status-badge.out{background:rgba(107,92,71,.3);color:var(--ash);}
+.status-badge.in{background:rgba(42,122,75,.3);color:#6EE89A;}
+.card-body{padding:12px 16px 14px;}
+.shift-info{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;}
+.time-field label{font-size:.6rem;letter-spacing:1.5px;text-transform:uppercase;color:var(--ash);display:block;margin-bottom:3px;}
+.time-value{font-family:'Bebas Neue',sans-serif;font-size:1.15rem;letter-spacing:1px;color:var(--gold);}
+.time-value.empty{color:var(--mid);}
+.btn-group{display:flex;gap:7px;}
+.btn{flex:1;padding:9px 10px;border:none;border-radius:7px;font-family:'Bebas Neue',sans-serif;
+  font-size:.9rem;letter-spacing:1.5px;cursor:pointer;transition:all .15s;}
+.btn-in{background:var(--green);color:#fff;}
+.btn-in:hover:not(:disabled){background:var(--green-lt);}
+.btn-out{background:var(--flame);color:#fff;}
+.btn-out:hover:not(:disabled){background:var(--ember);}
+.btn:disabled{opacity:.3;cursor:not-allowed;}
+.duration{margin-top:8px;font-size:.72rem;color:var(--ash);text-align:center;}
+.duration span{color:var(--gold);font-weight:600;}
+
+/* ── HISTORY PAGE ── */
+.history-controls{display:flex;gap:10px;align-items:center;margin-top:20px;flex-wrap:wrap;}
+.filter-select{background:var(--smoke);border:1px solid var(--mid);color:var(--cream);
+  padding:8px 14px;border-radius:6px;font-family:'DM Sans',sans-serif;font-size:.82rem;cursor:pointer;}
+.filter-select:focus{outline:1px solid var(--flame);}
+.rec-count{font-size:.75rem;color:var(--ash);margin-left:auto;}
+
+.history-table-wrap{margin-top:14px;background:var(--charcoal);border:1px solid var(--smoke);border-radius:10px;overflow:hidden;}
+.history-table-wrap table{width:100%;border-collapse:collapse;font-size:.8rem;}
+.history-table-wrap th{background:var(--smoke);color:var(--ash);padding:8px 14px;text-align:left;
+  font-size:.62rem;letter-spacing:1.5px;text-transform:uppercase;font-weight:600;}
+.history-table-wrap td{padding:9px 14px;border-bottom:1px solid rgba(46,32,16,.6);color:var(--cream);}
+.history-table-wrap tr:last-child td{border-bottom:none;}
+.history-table-wrap tr:hover td{background:rgba(46,32,16,.4);}
+.badge-in{font-size:.6rem;font-weight:700;letter-spacing:1px;padding:2px 7px;border-radius:10px;
+  background:rgba(42,122,75,.3);color:#6EE89A;}
+.badge-out{font-size:.6rem;font-weight:700;letter-spacing:1px;padding:2px 7px;border-radius:10px;
+  background:rgba(232,65,10,.25);color:#FF8C6B;}
+.badge-complete{font-size:.6rem;font-weight:700;letter-spacing:1px;padding:2px 7px;border-radius:10px;
+  background:rgba(245,166,35,.2);color:var(--gold);}
+.empty-state{text-align:center;padding:36px;color:var(--ash);font-size:.85rem;}
+
+/* ── EXPORT PAGE ── */
+.export-card{background:var(--charcoal);border:1px solid var(--smoke);border-radius:10px;
+  padding:20px 22px;margin-top:20px;}
+.export-card h2{font-family:'Bebas Neue',sans-serif;font-size:1.1rem;letter-spacing:2px;color:var(--gold);margin-bottom:6px;}
+.export-card p{font-size:.78rem;color:var(--ash);margin-bottom:14px;line-height:1.6;}
+.export-card p strong{color:var(--cream);}
+.btn-row{display:flex;gap:10px;flex-wrap:wrap;}
+.export-btn{padding:10px 22px;border:none;border-radius:7px;font-family:'Bebas Neue',sans-serif;
+  font-size:.9rem;letter-spacing:2px;cursor:pointer;transition:background .15s;}
+.export-btn.primary{background:var(--flame);color:#fff;}
+.export-btn.primary:hover{background:var(--ember);}
+.export-btn.secondary{background:var(--smoke);color:var(--cream);}
+.export-btn.secondary:hover{background:var(--mid);}
+.export-btn.danger{background:rgba(192,57,43,.8);color:#fff;}
+.export-btn.danger:hover{background:var(--red);}
+.export-btn.config-btn{background:var(--mid);color:var(--gold);border:1px solid var(--gold-dim);}
+.export-btn.config-btn:hover{background:var(--smoke);}
+
+.week-list{margin-top:14px;display:flex;flex-direction:column;gap:8px;}
+.week-item{background:var(--smoke);border:1px solid var(--mid);border-radius:8px;
+  padding:12px 16px;display:flex;align-items:center;gap:12px;}
+.week-item .wlabel{font-family:'Bebas Neue',sans-serif;font-size:.95rem;letter-spacing:1px;color:var(--gold);}
+.week-item .wdates{font-size:.72rem;color:var(--ash);}
+.week-item .wcount{font-size:.7rem;color:var(--ash);margin-left:auto;}
+.week-item .wbtn{padding:6px 14px;border:none;border-radius:5px;font-family:'Bebas Neue',sans-serif;
+  font-size:.75rem;letter-spacing:1px;cursor:pointer;background:var(--flame);color:#fff;}
+.week-item .wbtn:hover{background:var(--ember);}
+.no-weeks{text-align:center;padding:24px;color:var(--ash);font-size:.82rem;}
+
+/* ── TOAST ── */
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);
+  background:var(--charcoal);border:1px solid var(--flame);color:var(--cream);
+  padding:11px 22px;border-radius:8px;font-size:.82rem;transition:transform .3s ease;
+  z-index:1000;white-space:nowrap;box-shadow:0 6px 24px rgba(0,0,0,.5);}
+#toast.show{transform:translateX(-50%) translateY(0);}
+
+/* ── DAY RESET BANNER ── */
+.day-banner{background:rgba(232,65,10,.15);border:1px solid rgba(232,65,10,.3);
+  border-radius:8px;padding:10px 16px;margin:16px 20px 0;font-size:.8rem;color:var(--ember);
+  display:none;align-items:center;gap:8px;}
+.day-banner.show{display:flex;}
+
+/* ── LOADING OVERLAY ── */
+#loadingOverlay{position:fixed;inset:0;background:var(--dark);z-index:100;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;}
+#loadingOverlay.hidden{display:none;}
+.loading-logo{font-family:'Bebas Neue',sans-serif;font-size:2.5rem;color:var(--gold);letter-spacing:4px;}
+.loading-sub{font-size:.75rem;color:var(--ash);letter-spacing:2px;}
+.loading-spinner{width:32px;height:32px;border:3px solid var(--smoke);border-top-color:var(--flame);
+  border-radius:50%;animation:spin 1s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+@media(max-width:560px){
+  header{padding:12px 14px;}
+  .logo-text h1{font-size:1.5rem;}
+  .live-clock .time{font-size:1.5rem;}
+  .page,.instructions,.day-banner{padding-left:10px;padding-right:10px;margin-left:10px;margin-right:10px;}
+  .staff-grid{grid-template-columns:1fr;}
+  .tab{padding:10px 14px;font-size:.8rem;}
+}
+</style>
+</head>
+<body>
+
+<!-- LOADING OVERLAY -->
+<div id="loadingOverlay">
+  <div class="loading-logo">🍢 Hills Kebabs</div>
+  <div class="loading-spinner"></div>
+  <div class="loading-sub" id="loadingMsg">CONNECTING TO DATABASE...</div>
+</div>
+
+<!-- FIREBASE SETUP SCREEN -->
+<div id="setupScreen" class="hidden">
+  <div class="setup-box">
+    <h2>🔥 Connect to Firebase</h2>
+    <p>To sync data across all devices, you need a free Firebase project. This only needs to be done <strong>once</strong> — the settings save in this browser.</p>
+    <div class="setup-steps">
+      <ol>
+        <li>Go to <a href="https://console.firebase.google.com" target="_blank">console.firebase.google.com</a></li>
+        <li>Click <strong>Add project</strong> → name it <code>hills-kebabs</code> → Continue</li>
+        <li>Disable Google Analytics → <strong>Create project</strong></li>
+        <li>Click <strong>Build → Realtime Database → Create Database</strong></li>
+        <li>Choose <strong>Start in test mode</strong> → Enable</li>
+        <li>Go to <strong>Project Settings ⚙️</strong> (gear icon, top left)</li>
+        <li>Scroll to <strong>Your apps</strong> → click <strong>&lt;/&gt; Web</strong></li>
+        <li>Register app → copy the <strong>databaseURL</strong> value below</li>
+      </ol>
+    </div>
+    <div class="input-group">
+      <label>Firebase Database URL</label>
+      <input type="text" id="cfgDbUrl" placeholder="https://hills-kebabs-default-rtdb.firebaseio.com">
+    </div>
+    <button class="btn-save-cfg" onclick="saveConfig()">Save & Connect</button>
+    <div class="cfg-error" id="cfgError">⚠️ Please enter a valid Firebase database URL.</div>
+  </div>
+</div>
+
+<header>
+  <div class="logo-icon">🍢</div>
+  <div class="logo-text">
+    <h1>Hills Kebabs</h1>
+    <p>Staff Time Clock</p>
+  </div>
+  <div class="live-clock">
+    <div class="time" id="clock">--:--:--</div>
+    <div class="date" id="dateline"></div>
+  </div>
+</header>
+
+<div class="sync-bar">
+  <div class="sync-dot" id="syncDot"></div>
+  <span id="syncText">Connecting…</span>
+</div>
+
+<div class="tabs">
+  <div class="tab active" onclick="showTab('clock')">⏱ Clock In/Out</div>
+  <div class="tab" onclick="showTab('history')">📋 All Records</div>
+  <div class="tab" onclick="showTab('export')">📥 Export</div>
+</div>
+
+<div class="day-banner" id="dayBanner">
+  ⚠️ A new day has started — today's clock cards have been reset. All past records are preserved in <strong>All Records</strong>.
+</div>
+
+<!-- CLOCK TAB -->
+<div class="page active" id="page-clock">
+  <div class="instructions">
+    <h2>📋 How To Use</h2>
+    <div class="steps">
+      <div class="step"><div class="step-num">1</div><p>Find your name below.</p></div>
+      <div class="step"><div class="step-num">2</div><p>Tap <strong>Clock In</strong> when your shift starts.</p></div>
+      <div class="step"><div class="step-num">3</div><p>Tap <strong>Clock Out</strong> when your shift ends.</p></div>
+      <div class="step"><div class="step-num">4</div><p>Records sync automatically across <strong>all devices</strong>.</p></div>
+    </div>
+  </div>
+  <div class="staff-grid" id="staffGrid"></div>
+</div>
+
+<!-- HISTORY TAB -->
+<div class="page" id="page-history">
+  <div class="history-controls">
+    <select class="filter-select" id="filterMonth" onchange="renderHistory()">
+      <option value="">All Months</option>
+    </select>
+    <select class="filter-select" id="filterName" onchange="renderHistory()">
+      <option value="">All Staff</option>
+    </select>
+    <span class="rec-count" id="recCount"></span>
+  </div>
+  <div class="history-table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Employee</th><th>Date</th><th>Day</th><th>Clock In</th><th>Clock Out</th><th>Paid Hours</th><th>Break</th>
+        </tr>
+      </thead>
+      <tbody id="historyBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- EXPORT TAB -->
+<div class="page" id="page-export">
+  <div class="export-card">
+    <h2>⬇ Export Full History (JSON)</h2>
+    <p>Downloads every shift ever recorded as a backup.</p>
+    <div class="btn-row">
+      <button class="export-btn primary" onclick="exportAllJSON()">Export All Records (JSON)</button>
+      <button class="export-btn secondary" onclick="exportAllCSV()">Export All Records (CSV)</button>
+    </div>
+  </div>
+
+  <div class="export-card">
+    <h2>📆 Export By Week</h2>
+    <p>Download a CSV for a specific week to feed into <strong>update_timesheet.py</strong>.</p>
+    <div class="week-list" id="weekList"></div>
+  </div>
+
+  <div class="export-card">
+    <h2>⚙️ Database Settings</h2>
+    <p>Change or reconnect your Firebase database.</p>
+    <div class="btn-row">
+      <button class="export-btn config-btn" onclick="showSetup()">Change Firebase Config</button>
+    </div>
+  </div>
+
+  <div class="export-card">
+    <h2>🗑 Danger Zone</h2>
+    <p><strong>Warning:</strong> This permanently deletes ALL clock records from the database. Cannot be undone.</p>
+    <div class="btn-row">
+      <button class="export-btn danger" onclick="nukeAll()">Delete All Records</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<!-- Firebase SDK -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+<script>
+// ─── CONFIG ───────────────────────────────────────────────────────────────────
+const STAFF = [
+  { name:'Mukesh',  color:'#C0392B' },
+  { name:'Ishtiak', color:'#8E44AD' },
+  { name:'MD',      color:'#2471A3' },
+  { name:'Rahim',   color:'#1A7A4B' },
+  { name:'Nujhat',  color:'#D35400' },
+  { name:'Shanaya', color:'#7D3C98' },
+  { name:'Fuad',    color:'#145A7A' },
+  { name:'Soha',    color:'#B7950B' },
+  { name:'Saheel',  color:'#1D6A4B' },
+  { name:'Afrid',   color:'#922B21' },
+];
+
+const CFG_KEY = 'hk_firebase_cfg_v1';
+
+// ─── IN-MEMORY STATE (synced from Firebase) ───────────────────────────────────
+let dbShifts = {};   // { "YYYY-MM-DD": { "Name": { in, out, paid } } }
+let dbToday  = {};   // { "Name": { clockIn, clockOut } } for today only
+let db = null;
+let shiftsRef = null;
+let todayRef  = null;
+
+// ─── DATE HELPERS ─────────────────────────────────────────────────────────────
+function todayISO() {
+  const n = new Date();
+  return `${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(n.getDate()).padStart(2,'0')}`;
+}
+function formatDate(iso) {
+  const [y,m,d] = iso.split('-');
+  const dt = new Date(+y, +m-1, +d);
+  return dt.toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short',year:'numeric'});
+}
+function dayName(iso) {
+  const [y,m,d] = iso.split('-');
+  return new Date(+y,+m-1,+d).toLocaleDateString('en-AU',{weekday:'long'}).toUpperCase();
+}
+function weekKey(iso) {
+  const [y,m,d] = iso.split('-');
+  const dt = new Date(+y,+m-1,+d);
+  const dow = dt.getDay();
+  const diff = (dow === 0) ? -6 : 1 - dow;
+  const mon = new Date(dt); mon.setDate(dt.getDate()+diff);
+  return mon.toISOString().slice(0,10);
+}
+function weekLabel(monISO) {
+  const [y,m,d] = monISO.split('-');
+  const mon = new Date(+y,+m-1,+d);
+  const sun = new Date(mon); sun.setDate(mon.getDate()+6);
+  const fmt = d => d.toLocaleDateString('en-AU',{day:'numeric',month:'short'});
+  return `${fmt(mon)} – ${fmt(sun)} ${y}`;
+}
+
+// ─── PAID HOURS ───────────────────────────────────────────────────────────────
+function paidMins(clockIn, clockOut, name) {
+  if (!clockIn || !clockOut) return null;
+  const [sh,sm] = clockIn.split(':').map(Number);
+  const [eh,em] = clockOut.split(':').map(Number);
+  let m = (eh*60+em)-(sh*60+sm);
+  if (m < 0) m += 1440;
+  if (m > 300 && name !== 'Ishtiak') m -= 30;
+  return m;
+}
+function fmtMins(m) {
+  if (m === null) return '';
+  return `${Math.floor(m/60)}h ${String(m%60).padStart(2,'0')}m`;
+}
+function calcDuration(clockIn, clockOut, name) {
+  const m = paidMins(clockIn, clockOut, name);
+  if (m === null) return '';
+  const [sh,sm]=clockIn.split(':').map(Number);
+  const [eh,em]=clockOut.split(':').map(Number);
+  let raw=(eh*60+em)-(sh*60+sm); if(raw<0)raw+=1440;
+  const broke = (raw > 300 && name !== 'Ishtiak');
+  const note = broke ? ' <em style="color:var(--ash);font-size:.68rem">(30min break deducted)</em>' : '';
+  return `${fmtMins(m)}${note}`;
+}
+
+// ─── FIREBASE CONFIG ──────────────────────────────────────────────────────────
+function loadConfig() {
+  try { return JSON.parse(localStorage.getItem(CFG_KEY)) || null; } catch { return null; }
+}
+function saveConfig() {
+  const url = document.getElementById('cfgDbUrl').value.trim();
+  if (!url.startsWith('https://') || !url.includes('firebaseio.com')) {
+    document.getElementById('cfgError').style.display = 'block';
+    return;
+  }
+  document.getElementById('cfgError').style.display = 'none';
+  localStorage.setItem(CFG_KEY, JSON.stringify({ databaseURL: url }));
+  document.getElementById('setupScreen').classList.add('hidden');
+  initFirebase({ databaseURL: url });
+}
+function showSetup() {
+  const cfg = loadConfig();
+  if (cfg) document.getElementById('cfgDbUrl').value = cfg.databaseURL || '';
+  document.getElementById('setupScreen').classList.remove('hidden');
+}
+
+// ─── FIREBASE INIT ────────────────────────────────────────────────────────────
+function setSyncStatus(status, text) {
+  const dot = document.getElementById('syncDot');
+  const txt = document.getElementById('syncText');
+  dot.className = 'sync-dot ' + status;
+  txt.textContent = text;
+}
+
+function initFirebase(cfg) {
+  setLoadingMsg('CONNECTING TO DATABASE…');
+  showLoading(true);
+
+  try {
+    // Delete existing app if any
+    if (firebase.apps.length) {
+      firebase.apps[0].delete().then(() => startFirebase(cfg)).catch(() => startFirebase(cfg));
+    } else {
+      startFirebase(cfg);
+    }
+  } catch(e) {
+    startFirebase(cfg);
+  }
+}
+
+function startFirebase(cfg) {
+  try {
+    firebase.initializeApp({ databaseURL: cfg.databaseURL });
+    db = firebase.database();
+
+    // Test connection
+    const connRef = db.ref('.info/connected');
+    let firstConnect = true;
+    connRef.on('value', snap => {
+      if (snap.val() === true) {
+        setSyncStatus('connected', '🟢 Synced — all devices see the same data');
+        if (firstConnect) {
+          firstConnect = false;
+          attachListeners();
+        }
+      } else {
+        setSyncStatus('syncing', '🟡 Reconnecting…');
+      }
+    });
+
+    // Timeout if no connection in 8s
+    setTimeout(() => {
+      if (firstConnect) {
+        setSyncStatus('error', '🔴 Cannot connect — check Firebase URL');
+        showLoading(false);
+        showToast('❌ Firebase connection failed. Check your URL in Export → Settings.');
+      }
+    }, 8000);
+
+  } catch(e) {
+    setSyncStatus('error', '🔴 Firebase error: ' + e.message);
+    showLoading(false);
+    showToast('❌ Firebase error. Try updating your config in Export tab.');
+  }
+}
+
+function attachListeners() {
+  shiftsRef = db.ref('shifts');
+  todayRef  = db.ref('today/' + todayISO().replace(/-/g,'_'));
+
+  // Listen for shifts (all history)
+  shiftsRef.on('value', snap => {
+    dbShifts = snap.val() || {};
+    renderHistory();
+    renderWeekList();
+  });
+
+  // Listen for today's live state
+  todayRef.on('value', snap => {
+    dbToday = snap.val() || {};
+    renderCards();
+    showLoading(false);
+  });
+
+  checkDayRollover();
+}
+
+// ─── DAY ROLLOVER ─────────────────────────────────────────────────────────────
+function checkDayRollover() {
+  // Check if there's leftover "today" data from a previous date
+  const allTodayRef = db.ref('today');
+  allTodayRef.once('value', snap => {
+    const allToday = snap.val() || {};
+    const todayKey = todayISO().replace(/-/g,'_');
+    Object.entries(allToday).forEach(([dateKey, state]) => {
+      if (dateKey !== todayKey) {
+        // Archive this old day's data
+        const isoDate = dateKey.replace(/_/g,'-');
+        const updates = {};
+        Object.entries(state).forEach(([name, s]) => {
+          if (s.clockIn) {
+            updates[`shifts/${isoDate}/${name}`] = {
+              in: s.clockIn,
+              out: s.clockOut || null,
+              paid: paidMins(s.clockIn, s.clockOut, name)
+            };
+          }
+        });
+        if (Object.keys(updates).length) {
+          db.ref().update(updates);
+        }
+        db.ref('today/' + dateKey).remove();
+        document.getElementById('dayBanner').classList.add('show');
+      }
+    });
+  });
+}
+
+// ─── CLOCK IN / OUT ───────────────────────────────────────────────────────────
+function nowHHMM() {
+  const n = new Date();
+  return `${String(n.getHours()).padStart(2,'0')}:${String(n.getMinutes()).padStart(2,'0')}`;
+}
+
+function clockIn(name) {
+  const t = nowHHMM();
+  const todayKey = todayISO().replace(/-/g,'_');
+  setSyncStatus('syncing', '⏳ Saving…');
+
+  const updates = {};
+  updates[`today/${todayKey}/${name}/clockIn`] = t;
+  updates[`today/${todayKey}/${name}/clockOut`] = null;
+  updates[`shifts/${todayISO()}/${name}/in`] = t;
+  updates[`shifts/${todayISO()}/${name}/out`] = null;
+  updates[`shifts/${todayISO()}/${name}/paid`] = null;
+
+  db.ref().update(updates)
+    .then(() => {
+      showToast(`✅ ${name} clocked IN at ${t}`);
+      setSyncStatus('connected', '🟢 Synced — all devices see the same data');
+    })
+    .catch(e => { showToast('❌ Save failed: ' + e.message); setSyncStatus('error','🔴 Save failed'); });
+}
+
+function clockOut(name) {
+  const t = nowHHMM();
+  const todayKey = todayISO().replace(/-/g,'_');
+  const inTime = (dbToday[name] || {}).clockIn;
+  if (!inTime) return;
+  const paid = paidMins(inTime, t, name);
+  setSyncStatus('syncing', '⏳ Saving…');
+
+  const updates = {};
+  updates[`today/${todayKey}/${name}/clockOut`] = t;
+  updates[`shifts/${todayISO()}/${name}/out`] = t;
+  updates[`shifts/${todayISO()}/${name}/paid`] = paid;
+
+  db.ref().update(updates)
+    .then(() => {
+      showToast(`👋 ${name} clocked OUT at ${t}`);
+      setSyncStatus('connected', '🟢 Synced — all devices see the same data');
+    })
+    .catch(e => { showToast('❌ Save failed: ' + e.message); setSyncStatus('error','🔴 Save failed'); });
+}
+
+// ─── RENDER CARDS ─────────────────────────────────────────────────────────────
+function initials(n) { return n.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase(); }
+
+function renderCards() {
+  const grid = document.getElementById('staffGrid');
+  grid.innerHTML = '';
+  STAFF.forEach(staff => {
+    const s = dbToday[staff.name] || {};
+    const isIn = !!s.clockIn && !s.clockOut;
+    const inVal  = s.clockIn  ? `<span class="time-value">${s.clockIn}</span>`  : `<span class="time-value empty">--:--</span>`;
+    const outVal = s.clockOut ? `<span class="time-value">${s.clockOut}</span>` : `<span class="time-value empty">--:--</span>`;
+    let durHtml = '';
+    if (s.clockIn && s.clockOut) {
+      durHtml = `<div class="duration">Paid hours: <span>${calcDuration(s.clockIn,s.clockOut,staff.name)}</span></div>`;
+    } else if (isIn) {
+      durHtml = `<div class="duration">Clocked in — shift running...</div>`;
+    }
+    const card = document.createElement('div');
+    card.className = 'staff-card';
+    card.innerHTML = `
+      <div class="card-header">
+        <div class="avatar" style="background:${staff.color}">${initials(staff.name)}</div>
+        <div class="staff-info">
+          <h3>${staff.name}</h3>
+          <span class="status-badge ${isIn?'in':'out'}">${isIn?'● On Shift':'○ Not Clocked In'}</span>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="shift-info">
+          <div class="time-field"><label>Clock In</label>${inVal}</div>
+          <div class="time-field"><label>Clock Out</label>${outVal}</div>
+        </div>
+        <div class="btn-group">
+          <button class="btn btn-in"  ${isIn||s.clockOut?'disabled':''} onclick="clockIn('${staff.name}')">Clock In</button>
+          <button class="btn btn-out" ${!isIn?'disabled':''} onclick="clockOut('${staff.name}')">Clock Out</button>
+        </div>
+        ${durHtml}
+      </div>`;
+    grid.appendChild(card);
+  });
+}
+
+// ─── RENDER HISTORY ───────────────────────────────────────────────────────────
+function populateFilters() {
+  const months = new Set();
+  Object.keys(dbShifts).sort().reverse().forEach(d => months.add(d.slice(0,7)));
+  const sel = document.getElementById('filterMonth');
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">All Months</option>';
+  months.forEach(m => {
+    const label = new Date(m+'-01').toLocaleDateString('en-AU',{month:'long',year:'numeric'});
+    sel.innerHTML += `<option value="${m}" ${cur===m?'selected':''}>${label}</option>`;
+  });
+
+  const nameSel = document.getElementById('filterName');
+  const curN = nameSel.value;
+  nameSel.innerHTML = '<option value="">All Staff</option>';
+  STAFF.forEach(s => {
+    nameSel.innerHTML += `<option value="${s.name}" ${curN===s.name?'selected':''}>${s.name}</option>`;
+  });
+}
+
+function renderHistory() {
+  const mFilter = document.getElementById('filterMonth').value;
+  const nFilter = document.getElementById('filterName').value;
+
+  let rows = [];
+  Object.keys(dbShifts).sort().reverse().forEach(date => {
+    if (mFilter && !date.startsWith(mFilter)) return;
+    Object.entries(dbShifts[date]).forEach(([name, s]) => {
+      if (nFilter && name !== nFilter) return;
+      rows.push({ date, name, ...s });
+    });
+  });
+
+  document.getElementById('recCount').textContent = `${rows.length} record${rows.length!==1?'s':''}`;
+
+  const tbody = document.getElementById('historyBody');
+  if (!rows.length) {
+    tbody.innerHTML = '<tr><td colspan="7" class="empty-state">No records found.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = rows.map(r => {
+    const [sh,sm]=(r.in||'0:0').split(':').map(Number);
+    const [eh,em]=(r.out||'0:0').split(':').map(Number);
+    let raw=(eh*60+em)-(sh*60+sm); if(raw<0)raw+=1440;
+    const broke = r.paid !== null && raw > 300 && r.name !== 'Ishtiak';
+    return `<tr>
+      <td><strong>${r.name}</strong></td>
+      <td>${formatDate(r.date)}</td>
+      <td style="color:var(--ash);font-size:.72rem">${dayName(r.date).slice(0,3)}</td>
+      <td>${r.in||'—'}</td>
+      <td>${r.out||'—'}</td>
+      <td style="color:var(--gold)">${r.paid!==null?fmtMins(r.paid):'—'}</td>
+      <td style="font-size:.7rem;color:var(--ash)">${broke?'30 min':'—'}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ─── EXPORT ───────────────────────────────────────────────────────────────────
+function exportAllJSON() {
+  const blob = new Blob([JSON.stringify(dbShifts, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href=url;
+  a.download = `hills_kebabs_all_records_${todayISO()}.json`;
+  a.click(); URL.revokeObjectURL(url);
+  showToast('📥 Full JSON exported!');
+}
+
+function exportAllCSV() {
+  const rows = [['Date','Day','Employee','Clock In','Clock Out','Paid Hours','Break Deducted']];
+  Object.keys(dbShifts).sort().forEach(date => {
+    Object.entries(dbShifts[date]).forEach(([name,s]) => {
+      const [sh,sm]=(s.in||'0:0').split(':').map(Number);
+      const [eh,em]=(s.out||'0:0').split(':').map(Number);
+      let raw=(eh*60+em)-(sh*60+sm); if(raw<0)raw+=1440;
+      const broke = s.paid!==null && raw>300 && name!=='Ishtiak';
+      rows.push([date, dayName(date), name, s.in||'', s.out||'', s.paid!==null?fmtMins(s.paid):'', broke?'30 min':'']);
+    });
+  });
+  const csv = rows.map(r=>r.map(v=>`"${v}"`).join(',')).join('\n');
+  const blob = new Blob([csv],{type:'text/csv'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href=url;
+  a.download=`hills_kebabs_all_${todayISO()}.csv`;
+  a.click(); URL.revokeObjectURL(url);
+  showToast('📥 Full CSV exported!');
+}
+
+function exportWeekCSV(monISO) {
+  const rows = [['Date','Day','Employee','Clock In','Clock Out','Paid Hours','Break Deducted']];
+  for (let i=0; i<7; i++) {
+    const dt = new Date(monISO+'T00:00:00'); dt.setDate(dt.getDate()+i);
+    const iso = dt.toISOString().slice(0,10);
+    const dayShifts = dbShifts[iso] || {};
+    Object.entries(dayShifts).forEach(([name,s]) => {
+      const [sh,sm]=(s.in||'0:0').split(':').map(Number);
+      const [eh,em]=(s.out||'0:0').split(':').map(Number);
+      let raw=(eh*60+em)-(sh*60+sm); if(raw<0)raw+=1440;
+      const broke = s.paid!==null && raw>300 && name!=='Ishtiak';
+      rows.push([iso, dayName(iso), name, s.in||'', s.out||'', s.paid!==null?fmtMins(s.paid):'', broke?'30 min':'']);
+    });
+  }
+  const csv = rows.map(r=>r.map(v=>`"${v}"`).join(',')).join('\n');
+  const blob = new Blob([csv],{type:'text/csv'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href=url;
+  a.download=`hills_kebabs_week_${monISO}.csv`;
+  a.click(); URL.revokeObjectURL(url);
+  showToast(`📥 Week of ${monISO} exported!`);
+}
+
+function renderWeekList() {
+  const weeks = {};
+  Object.keys(dbShifts).forEach(date => {
+    const wk = weekKey(date);
+    if (!weeks[wk]) weeks[wk] = { count:0 };
+    weeks[wk].count += Object.keys(dbShifts[date]).length;
+  });
+
+  const el = document.getElementById('weekList');
+  const wks = Object.keys(weeks).sort().reverse();
+  if (!wks.length) { el.innerHTML='<div class="no-weeks">No records yet.</div>'; return; }
+
+  el.innerHTML = wks.map(wk => `
+    <div class="week-item">
+      <div>
+        <div class="wlabel">Week of ${wk}</div>
+        <div class="wdates">${weekLabel(wk)}</div>
+      </div>
+      <div class="wcount">${weeks[wk].count} shift${weeks[wk].count!==1?'s':''}</div>
+      <button class="wbtn" onclick="exportWeekCSV('${wk}')">⬇ CSV</button>
+    </div>`).join('');
+}
+
+function nukeAll() {
+  if (!confirm('⚠️ Delete ALL clock records for ALL staff forever?\n\nThis CANNOT be undone.')) return;
+  if (!confirm('Are you absolutely sure?\n\n(Click OK = confirm delete)')) return;
+  db.ref('shifts').remove();
+  db.ref('today').remove();
+  showToast('🗑️ All records permanently deleted.');
+}
+
+// ─── TABS ─────────────────────────────────────────────────────────────────────
+function showTab(name) {
+  document.querySelectorAll('.tab').forEach((t,i)=>{
+    t.classList.toggle('active', ['clock','history','export'][i]===name);
+  });
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  if (name==='history') { populateFilters(); renderHistory(); }
+  if (name==='export')  { renderWeekList(); }
+}
+
+// ─── LIVE CLOCK ───────────────────────────────────────────────────────────────
+let lastDate = todayISO();
+function updateClock() {
+  const n = new Date();
+  const hh = String(n.getHours()).padStart(2,'0');
+  const mm = String(n.getMinutes()).padStart(2,'0');
+  const ss = String(n.getSeconds()).padStart(2,'0');
+  document.getElementById('clock').textContent = `${hh}:${mm}:${ss}`;
+  document.getElementById('dateline').textContent =
+    n.toLocaleDateString('en-AU',{weekday:'long',day:'numeric',month:'long'}).toUpperCase();
+  const cur = todayISO();
+  if (cur !== lastDate && db) { lastDate = cur; checkDayRollover(); }
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ─── TOAST ────────────────────────────────────────────────────────────────────
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 3000);
+}
+
+// ─── LOADING ──────────────────────────────────────────────────────────────────
+function showLoading(show) {
+  document.getElementById('loadingOverlay').classList.toggle('hidden', !show);
+}
+function setLoadingMsg(msg) {
+  document.getElementById('loadingMsg').textContent = msg;
+}
+
+// ─── BOOT ─────────────────────────────────────────────────────────────────────
+(function boot() {
+  const cfg = loadConfig();
+  if (!cfg || !cfg.databaseURL) {
+    showLoading(false);
+    document.getElementById('setupScreen').classList.remove('hidden');
+    setSyncStatus('error', '🔴 Not connected — setup required');
+  } else {
+    initFirebase(cfg);
+  }
+})();
+</script>
+</body>
+</html>
